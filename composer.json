@@ -1,0 +1,51 @@
+{
+    "name": "alef/alef-id-php",
+    "description": "ALEF ID OAuth 2.0 and OpenID Connect client SDK for PHP",
+    "version": "0.1.0",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.2",
+        "ext-json": "*",
+        "ext-openssl": "*",
+        "firebase/php-jwt": "^7.2",
+        "php-http/discovery": "^1.20",
+        "psr/http-client": "^1.0",
+        "psr/http-factory": "^1.0",
+        "psr/http-message": "^1.1 || ^2.0"
+    },
+    "require-dev": {
+        "nyholm/psr7": "^1.8",
+        "phpunit/phpunit": "^11.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Alef\\AlefId\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Alef\\AlefId\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "@php vendor/bin/phpunit --configuration phpunit.xml.dist",
+        "test:coverage": "@php vendor/bin/phpunit --configuration phpunit.xml.dist --coverage-text"
+    },
+    "config": {
+        "allow-plugins": false,
+        "prefer-stable": true,
+        "sort-packages": true
+    },
+    "archive": {
+        "exclude": [
+            "/.gitignore",
+            "/.phpunit.cache",
+            "/build",
+            "/composer.lock",
+            "/vendor",
+            "/tests",
+            "/phpunit.xml.dist"
+        ]
+    }
+}
