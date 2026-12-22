@@ -27,6 +27,7 @@ trait SdkFactory
         TestHttpClient $http,
         ?InMemoryStateStore $store = null,
         ?ClientConfig $config = null,
+        ?\Alef\AlefId\ClockInterface $clock = null,
     ): AlefIdClient {
         $factory = new Psr17Factory();
 
@@ -36,6 +37,7 @@ trait SdkFactory
             $http,
             $factory,
             $factory,
+            $clock,
         );
     }
 

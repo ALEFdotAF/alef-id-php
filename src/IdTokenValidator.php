@@ -29,6 +29,10 @@ final class IdTokenValidator
         $kid = $header['kid'] ?? null;
         $algorithm = $header['alg'] ?? null;
 
+        if (array_key_exists('crit', $header)) {
+            throw new TokenValidationException('The ID token contains unsupported critical header parameters.');
+        }
+
         if (!is_string($kid) || $kid === '') {
             throw new TokenValidationException('The ID token must identify its signing key.');
         }
@@ -39,6 +43,7 @@ final class IdTokenValidator
 
         $jwks = $this->http->getJson($metadata->jwksUri);
         $this->validateKeyIds($jwks);
+        $jwks['keys'] = $this->signingKeys($jwks['keys']);
 
         try {
             $keys = JWK::parseKeySet($jwks, $algorithm);
@@ -51,18 +56,21 @@ final class IdTokenValidator
         }
 
         $previousLeeway = JWT::$leeway;
+        $previousTimestamp = JWT::$timestamp;
         JWT::$leeway = $this->config->clockSkewSeconds;
+        JWT::$timestamp = $this->clock->now();
 
         try {
-            $payload = JWT::decode($idToken, $keys);
+            $payload = JWT::decode($idToken, [$kid => $keys[$kid]]);
         } catch (Throwable) {
             throw new TokenValidationException('The ID token signature or temporal claims are invalid.');
         } finally {
             JWT::$leeway = $previousLeeway;
+            JWT::$timestamp = $previousTimestamp;
         }
 
         $claims = get_object_vars($payload);
-        $this->validateClaims($claims, $metadata->issuer, $expectedNonce);
+        $this->validateClaims($claims, $this->config->issuer, $expectedNonce);
 
         return $claims;
     }
@@ -107,6 +115,45 @@ final class IdTokenValidator
 
             $keyIds[$kid] = true;
         }
+    }
+
+    /**
+     * @param list<mixed> $keys
+     * @return list<array<string, mixed>>
+     */
+    private function signingKeys(array $keys): array
+    {
+        $signingKeys = [];
+
+        foreach ($keys as $key) {
+            if (!is_array($key)) {
+                continue;
+            }
+
+            $kty = $key['kty'] ?? null;
+            $use = $key['use'] ?? null;
+            $keyOps = $key['key_ops'] ?? null;
+
+            if ($kty === 'oct') {
+                continue;
+            }
+
+            if ($use !== null && $use !== 'sig') {
+                continue;
+            }
+
+            if (is_array($keyOps) && !in_array('verify', $keyOps, true)) {
+                continue;
+            }
+
+            $signingKeys[] = $key;
+        }
+
+        if ($signingKeys === []) {
+            throw new TokenValidationException('The provider JWKS contains no signing keys.');
+        }
+
+        return $signingKeys;
     }
 
     private function validateClaims(array $claims, string $issuer, ?string $expectedNonce): void

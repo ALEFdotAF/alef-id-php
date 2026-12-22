@@ -55,7 +55,7 @@ final class ProviderMetadata
             throw new DiscoveryException('The discovery document contains an invalid endpoint.');
         }
 
-        return new self(
+        $metadata = new self(
             $issuer,
             $values['authorization_endpoint'],
             $values['token_endpoint'],
@@ -65,6 +65,30 @@ final class ProviderMetadata
             $values['introspection_endpoint'],
             $values['end_session_endpoint'],
         );
+        $metadata->assertCompatibleWith($config);
+
+        return $metadata;
+    }
+
+    public function assertCompatibleWith(ClientConfig $config): void
+    {
+        if (!hash_equals($config->issuer, $this->issuer)) {
+            throw new DiscoveryException('The discovered issuer does not exactly match the configured issuer.');
+        }
+
+        try {
+            foreach ([$this->authorizationEndpoint, $this->tokenEndpoint, $this->jwksUri] as $uri) {
+                UriValidator::validate($uri, $config->allowInsecureHttp);
+            }
+
+            foreach ([$this->userinfoEndpoint, $this->revocationEndpoint, $this->introspectionEndpoint, $this->endSessionEndpoint] as $uri) {
+                if ($uri !== null) {
+                    UriValidator::validate($uri, $config->allowInsecureHttp);
+                }
+            }
+        } catch (ConfigurationException) {
+            throw new DiscoveryException('The discovery document contains an invalid endpoint.');
+        }
     }
 
     private static function requiredString(array $document, string $name): string

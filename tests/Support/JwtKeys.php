@@ -14,11 +14,11 @@ final class JwtKeys
     /** @var array<string, mixed>|null */
     private static ?array $jwk = null;
 
-    public static function encode(array $claims, string $keyId = 'test-key', ?string $algorithm = 'RS256'): string
+    public static function encode(array $claims, string $keyId = 'test-key', ?string $algorithm = 'RS256', ?array $header = null): string
     {
         self::initialize();
 
-        return JWT::encode($claims, self::$privateKey, $algorithm ?? 'RS256', $keyId);
+        return JWT::encode($claims, self::$privateKey, $algorithm ?? 'RS256', $keyId, $header);
     }
 
     /** @return array<string, mixed> */

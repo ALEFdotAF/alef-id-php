@@ -18,8 +18,10 @@ final class ClientConfig
      * @param list<string> $postLogoutRedirectUris
      * @param non-empty-list<string> $allowedAlgorithms
      */
+    public readonly string $issuer;
+
     public function __construct(
-        public readonly string $issuer,
+        string $issuer,
         public readonly string $clientId,
         public readonly array $redirectUris,
         #[\SensitiveParameter] public readonly ?string $clientSecret = null,
@@ -30,6 +32,7 @@ final class ClientConfig
         public readonly array $allowedAlgorithms = ['RS256', 'RS384', 'RS512', 'PS256', 'ES256', 'ES384', 'EdDSA'],
     ) {
         UriValidator::validate($issuer, $allowInsecureHttp, false);
+        $this->issuer = rtrim($issuer, '/');
 
         if ($clientId === '' || strlen($clientId) > 255 || $clientSecret === '') {
             throw new ConfigurationException('The client ID is invalid or the client secret is empty.');
