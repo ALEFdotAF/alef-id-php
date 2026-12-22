@@ -2,7 +2,7 @@
 
 All notable changes to this package are documented here. The format follows Keep a Changelog and this package uses Semantic Versioning.
 
-## [Unreleased]
+## [0.1.1] - 2026-12-22
 
 ### Fixed
 

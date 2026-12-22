@@ -1,6 +1,6 @@
-# ALEF ID PHP SDK — `alef/alef-id-php` (0.1.0)
+# ALEF ID PHP SDK — `alefdotaf/alef-id-php` (0.1.1)
 
-**Package:** `alef/alef-id-php` · **Version:** `0.1.0` · **Runtime:** PHP 8.2+ · **License:** MIT
+**Package:** `alefdotaf/alef-id-php` · **Version:** `0.1.1` · **Runtime:** PHP 8.2+ · **License:** MIT
 
 > **Status:** Local source and unit-test deliverable. Live ALEF ID interoperability, OIDC certification, and public package-registry publication are not claimed; see the verification and live-integration sections below.
 
@@ -8,8 +8,8 @@
 
 | Field | Value |
 | --- | --- |
-| Package | `alef/alef-id-php` |
-| Version | `0.1.0` |
+| Package | `alefdotaf/alef-id-php` |
+| Version | `0.1.1` |
 | Runtime | PHP 8.2+ |
 | Product | ALEF ID OAuth 2.0 / OpenID Connect |
 | Repository | `https://github.com/ALEFdotAF/alef-id-php` |
@@ -33,7 +33,7 @@
 ## Installation
 
 ```bash
-composer require alef/alef-id-php
+composer require alefdotaf/alef-id-php
 composer require guzzlehttp/guzzle
 ```
 
