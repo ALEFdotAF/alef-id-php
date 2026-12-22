@@ -87,10 +87,11 @@ exit;
 
 // Exact callback endpoint, in a separate request:
 $tokens = $client->handleCallback($_GET);
+session_regenerate_id(true);
 $claims = $tokens->claims();
 ```
 
-`createAuthorizationRequest()` stores the transaction before returning the URL. The caller only needs to redirect the browser. `handleCallback()` consumes state once, checks its expiry, exchanges the code with the original exact redirect and PKCE verifier, and validates the ID token before returning a `TokenSet`.
+`createAuthorizationRequest()` stores the transaction before returning the URL. The caller only needs to redirect the browser. `handleCallback()` consumes state once, checks its expiry, rejects a mismatched callback `iss` when the provider returns one, exchanges the code with the original exact redirect and PKCE verifier, and validates the ID token before returning a `TokenSet`.
 
 See [`examples/public-client.php`](examples/public-client.php) and [`examples/SessionStateStore.php`](examples/SessionStateStore.php) for the complete structure. Framework applications should adapt the store to their own server-side session/cache with atomic one-time consumption.
 
@@ -126,7 +127,7 @@ $result = $client->introspect($refreshed->accessToken());
 $active = $result->active;
 ```
 
-Only Bearer token responses are accepted. Refresh retains the prior refresh token when the server rotates access tokens without returning a new refresh token. If a refreshed ID token is returned, it is fully signature/issuer/audience/time validated; nonce is not re-checked on refresh. Always pass the validated ID-token subject to `userInfo()` so the response subject is bound to the authenticated user.
+Only Bearer token responses are accepted. Refresh retains the prior refresh token when the server rotates access tokens without returning a new refresh token. If a refreshed ID token is returned, it is fully signature/issuer/audience/time validated; nonce is not re-checked on refresh. `userInfo()` requires the validated ID-token subject so the response subject is bound to the authenticated user.
 
 ## Logout
 
@@ -143,12 +144,12 @@ Logout redirect URIs use their own exact allowlist. The SDK intentionally does n
 
 ## Discovery and validation policy
 
-Discovery fetches `<issuer>/.well-known/openid-configuration` and requires an exact issuer match. Authorization, token, JWKS, and advertised optional endpoints must use HTTPS. Plain HTTP is rejected except for loopback hosts when `allowInsecureHttp: true` is explicitly configured for local development.
+Discovery fetches `<issuer>/.well-known/openid-configuration` and requires an exact issuer match. A single trailing slash on the configured issuer is ignored. Authorization, token, JWKS, and advertised optional endpoints must use HTTPS. Plain HTTP is rejected except for loopback hosts (`localhost`, `127.0.0.1`, and `::1`) when `allowInsecureHttp: true` is explicitly configured for local development. Caller-supplied provider metadata is rechecked against the configured issuer and the same HTTPS rules before any endpoint is contacted.
 
 ID-token validation requires:
 
-- A supported asymmetric `alg`, a present `kid`, a matching unique JWKS key, and a valid signature.
-- Exact `iss`, an `aud` containing the configured client ID, and valid `azp` when multiple audiences or `azp` are present.
+- A supported asymmetric `alg`, a present `kid`, a matching unique signing JWKS key, and a valid signature. Encryption keys, symmetric `oct` keys, and unsupported `crit` headers are rejected.
+- Exact `iss` against the configured issuer, an `aud` containing the configured client ID, and valid `azp` when multiple audiences or `azp` are present.
 - Numeric `exp` and `iat`, valid expiry and not-in-the-future issue time, plus optional `nbf` validation. Configurable clock skew defaults to 30 seconds.
 - A non-empty `sub`; authorization-code callbacks additionally require an exact nonce match.
 

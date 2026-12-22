@@ -31,6 +31,9 @@ final class UriValidator
         }
 
         $host = strtolower(rtrim((string) $parts['host'], '.'));
+        if (str_starts_with($host, '[') && str_ends_with($host, ']')) {
+            $host = substr($host, 1, -1);
+        }
 
         if ($allowInsecureHttp && $scheme === 'http' && in_array($host, ['localhost', '127.0.0.1', '::1'], true)) {
             return;

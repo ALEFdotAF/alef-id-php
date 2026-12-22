@@ -20,7 +20,7 @@ final class InMemoryStateStore implements StateStoreInterface
         $transaction = $this->transactions[$key] ?? null;
         unset($this->transactions[$key]);
 
-        if ($transaction === null || $transaction->expiresAt < time() || !hash_equals($transaction->state, $state)) {
+        if ($transaction === null || $transaction->expiresAt <= time() || !hash_equals($transaction->state, $state)) {
             return null;
         }
 

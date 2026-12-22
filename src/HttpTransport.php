@@ -31,6 +31,7 @@ final class HttpTransport
         ?ClientInterface $httpClient = null,
         ?RequestFactoryInterface $requestFactory = null,
         ?StreamFactoryInterface $streamFactory = null,
+        private readonly bool $allowInsecureHttp = false,
     ) {
         try {
             $this->httpClient = $httpClient ?? Psr18ClientDiscovery::find();
@@ -43,6 +44,7 @@ final class HttpTransport
 
     public function getJson(string $uri, #[\SensitiveParameter] ?string $bearerToken = null): array
     {
+        UriValidator::validate($uri, $this->allowInsecureHttp);
         $headers = ['Accept' => 'application/json'];
 
         if ($bearerToken !== null) {
@@ -83,6 +85,7 @@ final class HttpTransport
 
     private function postForm(string $uri, #[\SensitiveParameter] array $parameters, #[\SensitiveParameter] ?string $basicAuthorization): ResponseInterface
     {
+        UriValidator::validate($uri, $this->allowInsecureHttp);
         $body = http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
         $request = $this->requestFactory->createRequest('POST', $uri);
         $headers = [

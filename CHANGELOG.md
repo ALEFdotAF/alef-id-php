@@ -2,6 +2,22 @@
 
 All notable changes to this package are documented here. The format follows Keep a Changelog and this package uses Semantic Versioning.
 
+## [Unreleased]
+
+### Fixed
+
+- Recheck caller-supplied provider metadata against the configured issuer and HTTPS endpoint rules before contacting token, JWKS, UserInfo, or logout URLs.
+- Reject authorization callbacks whose `iss` parameter is present and does not match the configured issuer.
+- Require the validated ID-token subject when calling UserInfo.
+- Apply the injected clock to ID-token signature/time validation.
+- Accept IPv6 loopback HTTP (`[::1]`) when insecure local development is explicitly enabled.
+- Normalize a trailing slash on the configured issuer so discovery can succeed.
+- Reject ID tokens with unsupported `crit` headers and JWKS entries that are not signing keys.
+
+### Security
+
+- Regenerated the example session ID after a successful login callback.
+
 ## [0.1.0] - 2026-11-29
 
 ### Added

@@ -32,7 +32,7 @@ final class AlefIdClient
         ?StreamFactoryInterface $streamFactory = null,
         ?ClockInterface $clock = null,
     ) {
-        $this->http = new HttpTransport($httpClient, $requestFactory, $streamFactory);
+        $this->http = new HttpTransport($httpClient, $requestFactory, $streamFactory, $config->allowInsecureHttp);
         $this->clock = $clock ?? new SystemClock();
     }
 
@@ -56,7 +56,7 @@ final class AlefIdClient
     ): AuthorizationRequest {
         $redirectUri ??= $this->singleConfiguredRedirect();
         $this->config->assertRedirectUri($redirectUri);
-        $metadata ??= $this->discover();
+        $metadata = $this->resolveMetadata($metadata);
         $this->validateScopes($scopes);
 
         if (!in_array('openid', $scopes, true)) {
@@ -111,6 +111,8 @@ final class AlefIdClient
                 $this->stateStore->consume($callbackParameters['state']);
             }
 
+            $this->assertCallbackIssuer($callbackParameters);
+
             $error = $callbackParameters['error'];
             $error = is_string($error) && preg_match('/^[A-Za-z0-9_.-]{1,100}$/D', $error) === 1
                 ? $error
@@ -133,7 +135,9 @@ final class AlefIdClient
             throw new StateMismatchException('The authorization transaction is unknown, expired, or already used.');
         }
 
-        $metadata ??= $this->discover();
+        $this->assertCallbackIssuer($callbackParameters);
+
+        $metadata = $this->resolveMetadata($metadata);
         $response = $this->tokenRequest($metadata->tokenEndpoint, [
             'grant_type' => 'authorization_code',
             'code' => $code,
@@ -156,7 +160,7 @@ final class AlefIdClient
         ?string $expectedNonce,
         ?ProviderMetadata $metadata = null,
     ): array {
-        $metadata ??= $this->discover();
+        $metadata = $this->resolveMetadata($metadata);
 
         return (new IdTokenValidator($this->config, $this->http, $this->clock))
             ->validate($idToken, $metadata, $expectedNonce);
@@ -169,7 +173,7 @@ final class AlefIdClient
         ?ProviderMetadata $metadata = null,
     ): TokenSet {
         $this->assertToken($refreshToken);
-        $metadata ??= $this->discover();
+        $metadata = $this->resolveMetadata($metadata);
         $parameters = [
             'grant_type' => 'refresh_token',
             'refresh_token' => $refreshToken,
@@ -201,7 +205,12 @@ final class AlefIdClient
         ?ProviderMetadata $metadata = null,
     ): UserInfo {
         $this->assertToken($accessToken);
-        $metadata ??= $this->discover();
+
+        if (!is_string($expectedSubject) || $expectedSubject === '') {
+            throw new ProtocolException('The validated ID token subject is required to bind the UserInfo response.');
+        }
+
+        $metadata = $this->resolveMetadata($metadata);
         $endpoint = $this->requireEndpoint($metadata->userinfoEndpoint, 'UserInfo');
         $claims = $this->http->getJson($endpoint, $accessToken);
         $subject = $claims['sub'] ?? null;
@@ -210,7 +219,7 @@ final class AlefIdClient
             throw new ProtocolException('The UserInfo response must contain a non-empty subject.');
         }
 
-        if ($expectedSubject !== null && !hash_equals($expectedSubject, $subject)) {
+        if (!hash_equals($expectedSubject, $subject)) {
             throw new TokenValidationException('The UserInfo subject does not match the validated ID token subject.');
         }
 
@@ -223,7 +232,7 @@ final class AlefIdClient
         ?ProviderMetadata $metadata = null,
     ): void {
         $this->assertToken($token);
-        $metadata ??= $this->discover();
+        $metadata = $this->resolveMetadata($metadata);
         $endpoint = $this->requireEndpoint($metadata->revocationEndpoint, 'Token revocation');
         $parameters = ['token' => $token];
 
@@ -242,7 +251,7 @@ final class AlefIdClient
             throw new ConfigurationException('Token introspection requires an authorized confidential client.');
         }
 
-        $metadata ??= $this->discover();
+        $metadata = $this->resolveMetadata($metadata);
         $endpoint = $this->requireEndpoint($metadata->introspectionEndpoint, 'Token introspection');
         $claims = $this->sendClientAuthenticatedRequest($endpoint, ['token' => $token], true);
 
@@ -258,7 +267,7 @@ final class AlefIdClient
         ?string $state = null,
         ?ProviderMetadata $metadata = null,
     ): string {
-        $metadata ??= $this->discover();
+        $metadata = $this->resolveMetadata($metadata);
         $endpoint = $this->requireEndpoint($metadata->endSessionEndpoint, 'Logout');
         $query = ['client_id' => $this->config->clientId];
 
@@ -355,5 +364,27 @@ final class AlefIdClient
         }
 
         return $endpoint;
+    }
+
+    private function resolveMetadata(?ProviderMetadata $metadata): ProviderMetadata
+    {
+        $metadata ??= $this->discover();
+        $metadata->assertCompatibleWith($this->config);
+
+        return $metadata;
+    }
+
+    /** @param array<string, mixed> $callbackParameters */
+    private function assertCallbackIssuer(array $callbackParameters): void
+    {
+        if (!array_key_exists('iss', $callbackParameters)) {
+            return;
+        }
+
+        $issuer = $callbackParameters['iss'];
+
+        if (!is_string($issuer) || $issuer === '' || !hash_equals($this->config->issuer, $issuer)) {
+            throw new ProtocolException('The callback issuer is invalid.');
+        }
     }
 }

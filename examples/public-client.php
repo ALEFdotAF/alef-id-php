@@ -54,5 +54,8 @@ function redirectToAlefId(AlefIdClient $client): never
 
 function completeAlefIdLogin(AlefIdClient $client): TokenSet
 {
-    return $client->handleCallback($_GET);
+    $tokens = $client->handleCallback($_GET);
+    session_regenerate_id(true);
+
+    return $tokens;
 }
